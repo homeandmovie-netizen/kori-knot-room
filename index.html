@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The Knot Room — Kori the Knot Keeper (XR · Z-Axis Awards 2027)</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0f0d26; font-family: "Noto Sans KR", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; }
+  .hud { position: fixed; left: 18px; top: 16px; color: #fff6e6; text-shadow: 0 2px 12px rgba(0,0,0,.55); pointer-events: none; }
+  .hud h1 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(22px, 3.4vw, 40px); margin: 0 0 2px; letter-spacing: .5px; font-weight: 700; }
+  .hud p { margin: 2px 0; font-size: 13px; opacity: .85; }
+  .panel { position: fixed; left: 18px; bottom: 18px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  button { cursor: pointer; border: 1px solid rgba(255,255,255,.25); background: rgba(28,24,62,.72); color: #fff6e6; padding: 10px 16px; border-radius: 999px; font-size: 14px; backdrop-filter: blur(8px); }
+  button:hover { background: rgba(68,52,140,.85); }
+  #count { font-size: 14px; color: #ffe0a6; padding: 8px 14px; border-radius: 999px; background: rgba(28,24,62,.72); border: 1px solid rgba(255,255,255,.18); }
+  .credit { position: fixed; right: 18px; bottom: 18px; color: #cfc4e6; font-size: 12px; text-align: right; opacity: .85; line-height: 1.5; text-shadow: 0 1px 8px #000; }
+  .credit a { color: #ffe0a6; }
+  #msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff6e6; font-size: 18px; background: #14122e; transition: opacity .6s; }
+  #msg.hide { opacity: 0; pointer-events: none; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div class="hud">
+  <h1>Kori — The Knot Keeper</h1>
+  <p><b>The Knot Room</b> · where the year's unfinished wishes arrive as thread</p>
+  <p>drag to look around · scroll to zoom · click a glowing wish strip to untie it</p>
+</div>
+<div class="panel">
+  <button id="btnWish">✦ Untie a wish</button>
+  <button id="btnSpin">↻ Spin Kori</button>
+  <button id="btnMove">☾ Toggle drift</button>
+  <span id="count">wishes untied: 0</span>
+</div>
+<div class="credit">
+  XR track · Meshy Z-Axis Awards 2027 · entry: <a href="https://www.meshy.ai/z-axis-awards" target="_blank" rel="noopener">meshy.ai/z-axis-awards</a><br>
+  Base mesh: Meshy Image to 3D (Meshy 6 Lite, CC BY 4.0) · vertex colors: custom palette paint · three.js viewer
+</div>
+<div id="msg">Loading The Knot Room…</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/jsm/loaders/GLTFLoader.js';
+import { OrbitControls } from './vendor/jsm/controls/OrbitControls.js';
+
+const app = document.getElementById('app');
+const msg = document.getElementById('msg');
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x15122f);
+scene.fog = new THREE.FogExp2(0x15122f, 0.055);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.05, 80);
+camera.position.set(0.2, 1.05, 2.9);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.62, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 1.0;
+controls.maxDistance = 7.0;
+controls.maxPolarAngle = Math.PI * 0.62;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.5;
+
+// ---------- lights ----------
+scene.add(new THREE.HemisphereLight(0xb9a8ff, 0x3a2a4a, 1.15));
+const key = new THREE.DirectionalLight(0xfff1dc, 1.6);
+key.position.set(1.6, 3.2, 2.6);
+scene.add(key);
+const rim = new THREE.PointLight(0xff5f8a, 12, 8, 2);
+rim.position.set(-1.8, 1.8, -1.2);
+scene.add(rim);
+const rim2 = new THREE.PointLight(0x5f8cff, 10, 8, 2);
+rim2.position.set(1.9, 2.1, -1.0);
+scene.add(rim2);
+const candle = new THREE.PointLight(0xffd9a0, 5, 5, 2);
+candle.position.set(-1.2, 0.9, 1.6);
+scene.add(candle);
+
+// ---------- floor: a floating wooden platform ----------
+const floorMat = new THREE.MeshStandardMaterial({ color: 0x5d4256, roughness: 0.85, metalness: 0.05 });
+const floor = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.65, 0.12, 64), floorMat);
+floor.position.y = -0.06;
+scene.add(floor);
+const mat = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.02, 64), new THREE.MeshStandardMaterial({ color: 0x2f2a5c, roughness: 0.9 }));
+mat.position.y = 0.012;
+scene.add(mat);
+const ring = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.012, 8, 96), new THREE.MeshStandardMaterial({ color: 0xe6b24a, emissive: 0x8a5e10, emissiveIntensity: 0.8 }));
+ring.rotation.x = Math.PI / 2;
+ring.position.y = 0.03;
+scene.add(ring);
+// soft blob shadow under Kori
+const shadowTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); return t;
+})();
+const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.0), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
+blob.rotation.x = -Math.PI / 2;
+blob.position.y = 0.026;
+scene.add(blob);
+
+// ---------- stars ----------
+{
+  const N = 1400, pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const r = 14 + Math.random() * 22, th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
+    pos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+    pos[i * 3 + 1] = Math.abs(r * Math.cos(ph)) * 0.8 + 0.4;
+    pos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xfff2d6, size: 0.12, sizeAttenuation: true, transparent: true, opacity: 0.9, fog: false })));
+}
+
+// ---------- moon window (glowing disc behind) ----------
+{
+  const moon = new THREE.Mesh(new THREE.CircleGeometry(0.85, 64), new THREE.MeshBasicMaterial({ color: 0xc9b4ff, transparent: true, opacity: 0.85 }));
+  moon.position.set(0.6, 1.5, -2.6);
+  scene.add(moon);
+  const halo = new THREE.Mesh(new THREE.RingGeometry(0.86, 0.93, 64), new THREE.MeshBasicMaterial({ color: 0xffe0a6 }));
+  halo.position.copy(moon.position); halo.position.z += 0.01;
+  scene.add(halo);
+}
+
+// ---------- ceiling threads (three maedeup colors, drooping across the ceiling) ----------
+function makeThread(points, color) {
+  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 0.018, 8, false), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35, roughness: 0.6 }));
+  scene.add(tube);
+}
+makeThread([[-2.6, 2.9, -1.6], [-1.0, 2.0, -0.6], [0.2, 1.75, 0.2], [1.4, 2.1, -0.7], [2.7, 2.9, -1.7]], 0xc8362e);
+makeThread([[-2.9, 2.7, -0.4], [-1.2, 1.55, 0.6], [0.0, 1.42, 0.9], [1.3, 1.75, 0.4], [2.9, 2.75, -0.6]], 0xe6b24a);
+makeThread([[-2.4, 2.95, 0.9], [-0.9, 2.15, 0.1], [0.3, 1.95, -0.4], [1.6, 2.25, 0.2], [2.8, 2.85, 0.8]], 0x3f63b0);
+
+// ---------- wish strips (clickable) ----------
+const wishStrips = [];
+const stripGeo = new THREE.PlaneGeometry(0.085, 0.34);
+const stripColors = [0xf3e7c8, 0xf6dfc2, 0xefe2cf];
+let untied = 0;
+const countEl = document.getElementById('count');
+for (let i = 0; i < 14; i++) {
+  const m = new THREE.Mesh(stripGeo, new THREE.MeshStandardMaterial({
+    color: stripColors[i % 3], emissive: 0xe6b24a, emissiveIntensity: 0.35, roughness: 0.8, side: THREE.DoubleSide
+  }));
+  const a = (i / 14) * Math.PI * 2 + 0.4;
+  const r = 1.05 + Math.random() * 0.65;
+  m.position.set(Math.cos(a) * r, 0.55 + Math.random() * 0.95, Math.sin(a) * r);
+  m.rotation.set(Math.random() * 0.5 - 0.25, Math.random() * Math.PI, Math.random() * 0.4 - 0.2);
+  m.userData = { baseY: m.position.y, phase: Math.random() * Math.PI * 2, untied: false, spin: 0.2 + Math.random() * 0.5 };
+  scene.add(m);
+  wishStrips.push(m);
+}
+const starGeo = new THREE.SphereGeometry(0.035, 12, 12);
+const starMat = new THREE.MeshBasicMaterial({ color: 0xffe9a8 });
+
+const rays = [];
+function untieStrip(m) {
+  if (m.userData.untied) return;
+  m.userData.untied = true;
+  m.material.color.set(0xffe9a8);
+  m.material.emissive.set(0xffb84a);
+  m.material.emissiveIntensity = 1.4;
+  const star = new THREE.Mesh(starGeo, starMat);
+  star.position.copy(m.position);
+  scene.add(star);
+  rays.push({ mesh: star, t: 0 });
+  untied += 1;
+  countEl.textContent = 'wishes untied: ' + untied;
+  spinKori();
+}
+
+// ---------- load Kori ----------
+let kori = null, koriSpin = 0, koriSpinVel = 0;
+let driftOn = true;
+const loader = new GLTFLoader();
+loader.load('./kori.glb', (gltf) => {
+  kori = gltf.scene;
+  kori.traverse(o => {
+    if (o.isMesh) {
+      o.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.0, color: 0xffffff });
+      o.frustumCulled = false;
+    }
+  });
+  kori.position.set(0, 0, 0);
+  scene.add(kori);
+  msg.classList.add('hide');
+}, (ev) => {
+  if (ev.total) msg.textContent = 'Loading The Knot Room… ' + Math.round(ev.loaded / ev.total * 100) + '%';
+}, (err) => {
+  console.error(err);
+  msg.textContent = 'Could not load kori.glb — ' + err.message;
+});
+
+function spinKori() { koriSpinVel = 2.6; }
+
+// ---------- picking ----------
+const ray = new THREE.Raycaster();
+const ptr = new THREE.Vector2();
+let downXY = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { downXY = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!downXY) return;
+  const dx = e.clientX - downXY[0], dy = e.clientY - downXY[1];
+  if (dx * dx + dy * dy > 36) return; // drag, not click
+  ptr.x = (e.clientX / window.innerWidth) * 2 - 1;
+  ptr.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  ray.setFromCamera(ptr, camera);
+  const hits = ray.intersectObjects(wishStrips, false);
+  if (hits.length) untieStrip(hits[0].object);
+});
+document.getElementById('btnWish').addEventListener('click', () => {
+  const left = wishStrips.filter(m => !m.userData.untied);
+  if (left.length) untieStrip(left[Math.floor(Math.random() * left.length)]);
+});
+document.getElementById('btnSpin').addEventListener('click', spinKori);
+document.getElementById('btnMove').addEventListener('click', () => {
+  driftOn = !driftOn;
+  controls.autoRotate = driftOn;
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ---------- loop ----------
+const clock = new THREE.Clock();
+function animate() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+  for (const m of wishStrips) {
+    if (m.userData.untied) {
+      m.position.y += dt * 0.55;
+      m.rotation.y += dt * 2.4;
+      m.rotation.z = Math.sin(t * 3 + m.userData.phase) * 0.3;
+      if (m.position.y > 3.4) m.visible = false;
+    } else {
+      m.position.y = m.userData.baseY + Math.sin(t * 0.9 + m.userData.phase) * 0.05;
+      m.rotation.y += dt * 0.12;
+      m.material.emissiveIntensity = 0.28 + 0.18 * Math.sin(t * 1.7 + m.userData.phase);
+    }
+  }
+  for (const s of rays) {
+    s.t += dt;
+    s.mesh.position.y += dt * 0.6;
+    const k = Math.max(0.001, 1 - s.t * 0.25);
+    s.mesh.scale.setScalar(k * (1 + 0.3 * Math.sin(s.t * 9)));
+    s.mesh.material.transparent = true;
+    s.mesh.material.opacity = Math.max(0, 1 - s.t * 0.2);
+  }
+  if (kori) {
+    if (koriSpinVel > 0.01) {
+      kori.rotation.y += koriSpinVel * dt;
+      koriSpinVel *= Math.pow(0.02, dt);
+      koriSpin += koriSpinVel * dt;
+    }
+    // gentle breathing
+    kori.position.y = Math.sin(t * 1.2) * 0.008;
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+animate();
+</script>
+</body>
+</html>
