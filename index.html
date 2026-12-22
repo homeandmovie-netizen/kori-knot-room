@@ -196,6 +196,8 @@ loader.load('./kori.glb', (gltf) => {
   kori = gltf.scene;
   kori.traverse(o => {
     if (o.isMesh) {
+      const g = o.geometry;
+      if (!g.attributes.normal) g.computeVertexNormals();
       o.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.0, color: 0xffffff });
       o.frustumCulled = false;
     }
@@ -204,7 +206,7 @@ loader.load('./kori.glb', (gltf) => {
   scene.add(kori);
   msg.classList.add('hide');
 }, (ev) => {
-  if (ev.total) msg.textContent = 'Loading The Knot Room… ' + Math.round(ev.loaded / ev.total * 100) + '%';
+  if (ev.total) msg.textContent = 'Loading The Knot Room… ' + Math.min(100, Math.round(ev.loaded / ev.total * 100)) + '%';
 }, (err) => {
   console.error(err);
   msg.textContent = 'Could not load kori.glb — ' + err.message;
